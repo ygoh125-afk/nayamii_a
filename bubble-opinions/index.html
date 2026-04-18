@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>やすみかた — みんなの休憩法</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+      background: #f5f0eb;
+      color: #3d2c2c;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── hero header ── */
+    .hero {
+      background: linear-gradient(135deg, #e8705c 0%, #f0a080 60%, #f4c0a0 100%);
+      padding: 28px 32px 24px;
+      color: #fff;
+    }
+    .hero-inner { max-width: 1100px; margin: 0 auto; }
+    .hero-label {
+      font-size: 11px; font-weight: 700; letter-spacing: .15em;
+      text-transform: uppercase; opacity: .75; margin-bottom: 6px;
+    }
+    .hero h1 {
+      font-size: 26px; font-weight: 800; letter-spacing: .04em;
+      margin-bottom: 6px;
+    }
+    .hero p { font-size: 13px; opacity: .85; line-height: 1.6; }
+
+    /* ── tabs ── */
+    .tabs-wrap {
+      background: #fff;
+      border-bottom: 1px solid #ece6e0;
+      padding: 0 24px;
+    }
+    .tabs { display: flex; gap: 2px; max-width: 1100px; margin: 0 auto; }
+    .tab-btn {
+      background: none; border: none; font-size: 13px; font-weight: 600;
+      color: #9a8a80; padding: 12px 18px; cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color .2s, border-color .2s;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .tab-btn:hover { color: #5a3a3a; }
+    .tab-btn.active { color: var(--cat-color); border-bottom-color: var(--cat-color); }
+    .tab-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--cat-color); opacity: .6;
+    }
+    .tab-btn.active .tab-dot { opacity: 1; }
+
+    /* ── main layout ── */
+    .main { display: flex; flex: 1; max-width: 1100px; margin: 0 auto; width: 100%; padding: 24px; gap: 20px; }
+
+    /* ── chart card ── */
+    .chart-card {
+      flex: 1; background: #fff; border-radius: 16px;
+      box-shadow: 0 2px 16px rgba(100,60,40,.08);
+      padding: 20px; position: relative; min-height: 480px;
+      display: flex; flex-direction: column;
+    }
+    .chart-title {
+      font-size: 12px; font-weight: 700; color: #b09080;
+      letter-spacing: .1em; text-transform: uppercase; margin-bottom: 12px;
+    }
+    #chart { flex: 1; width: 100%; }
+
+    /* ── sidebar ── */
+    .sidebar { width: 268px; display: flex; flex-direction: column; gap: 16px; }
+
+    .card {
+      background: #fff; border-radius: 16px;
+      box-shadow: 0 2px 16px rgba(100,60,40,.08);
+      padding: 20px;
+    }
+    .card h2 {
+      font-size: 15px; font-weight: 800; color: #3d2c2c;
+      margin-bottom: 14px; letter-spacing: .02em;
+    }
+
+    /* category selector */
+    .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .cat-btn {
+      padding: 10px 8px; border-radius: 10px;
+      border: 2px solid #ece6e0; background: #faf8f5;
+      cursor: pointer; transition: all .18s;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .cat-btn .cat-icon { font-size: 18px; line-height: 1; }
+    .cat-btn .cat-label { font-size: 11px; font-weight: 700; color: #9a8880; letter-spacing: .04em; }
+    .cat-btn:hover { border-color: var(--cat-color); }
+    .cat-btn.active {
+      border-color: var(--cat-color);
+      background: color-mix(in srgb, var(--cat-color) 12%, #fff);
+    }
+    .cat-btn.active .cat-label { color: var(--cat-color); }
+
+    .input-wrap { position: relative; margin-bottom: 12px; }
+    .input-wrap input {
+      width: 100%; padding: 11px 14px; border-radius: 10px;
+      border: 1.5px solid #ece6e0; background: #faf8f5;
+      font-size: 14px; color: #3d2c2c; outline: none;
+      transition: border-color .2s;
+      font-family: inherit;
+    }
+    .input-wrap input:focus { border-color: #e8705c; background: #fff; }
+    .input-wrap input::placeholder { color: #c0aea8; }
+
+    .post-btn {
+      width: 100%; padding: 12px; border-radius: 10px; border: none;
+      background: linear-gradient(135deg, #e8705c, #f0a080);
+      color: #fff; font-size: 14px; font-weight: 700;
+      cursor: pointer; transition: opacity .2s, transform .1s;
+      letter-spacing: .04em; font-family: inherit;
+    }
+    .post-btn:hover { opacity: .9; }
+    .post-btn:active { transform: scale(.98); }
+
+    /* list */
+    .list-card { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+    .list-card h2 { margin-bottom: 10px; }
+    .list-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; max-height: 320px; }
+
+    .list-item {
+      background: #faf8f5; border-radius: 10px; padding: 9px 12px;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .list-row { display: flex; align-items: center; gap: 7px; }
+    .list-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .list-name { flex: 1; font-size: 13px; font-weight: 600; color: #3d2c2c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .list-count { font-size: 13px; font-weight: 800; color: #e8705c; min-width: 28px; text-align: right; }
+    .del-btn { background: none; border: none; color: #d0c0b8; cursor: pointer; font-size: 14px; padding: 0 2px; transition: color .2s; }
+    .del-btn:hover { color: #e05040; }
+    .list-subs { font-size: 11px; color: #c0aea8; padding-left: 15px; }
+    .empty-hint { font-size: 13px; color: #c0aea8; text-align: center; padding: 16px 0; }
+
+    /* bubble */
+    .bubble text { pointer-events: none; text-anchor: middle; dominant-baseline: middle; }
+
+    /* tooltip */
+    .tooltip {
+      position: absolute; background: rgba(255,250,246,.97);
+      border: 1.5px solid #f0b898; border-radius: 10px;
+      padding: 8px 14px; font-size: 13px; line-height: 1.7;
+      pointer-events: none; opacity: 0; transition: opacity .15s;
+      white-space: nowrap; z-index: 10; color: #3d2c2c;
+      box-shadow: 0 4px 16px rgba(180,100,60,.12);
+    }
+
+    /* toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #fff8f5; border: 1.5px solid #f0b898;
+      border-radius: 10px; padding: 10px 20px; font-size: 13px;
+      color: #b06040; opacity: 0; transition: opacity .3s, transform .3s;
+      pointer-events: none; white-space: nowrap; z-index: 200;
+      box-shadow: 0 4px 16px rgba(180,100,60,.12);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 700px) {
+      .main { flex-direction: column; padding: 16px; }
+      .sidebar { width: 100%; }
+      .chart-card { min-height: 320px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- hero -->
+<div class="hero">
+  <div class="hero-inner">
+    <div class="hero-label">Self-care Visualization</div>
+    <h1>やすみかた</h1>
+    <p>あなたに合った休憩法を投稿して、みんなの「やすみかた」を可視化しよう。</p>
+  </div>
+</div>
+
+<!-- tabs -->
+<div class="tabs-wrap">
+  <div class="tabs">
+    <button class="tab-btn active" style="--cat-color:#e8705c" data-tab="all" onclick="switchTab('all',this)">
+      <span class="tab-dot"></span>全体
+    </button>
+    <button class="tab-btn" style="--cat-color:#e88898" data-tab="A" onclick="switchTab('A',this)">
+      <span class="tab-dot"></span>からだ
+    </button>
+    <button class="tab-btn" style="--cat-color:#9a88d8" data-tab="B" onclick="switchTab('B',this)">
+      <span class="tab-dot"></span>こころ
+    </button>
+    <button class="tab-btn" style="--cat-color:#60b888" data-tab="C" onclick="switchTab('C',this)">
+      <span class="tab-dot"></span>たのしむ
+    </button>
+    <button class="tab-btn" style="--cat-color:#e8a850" data-tab="D" onclick="switchTab('D',this)">
+      <span class="tab-dot"></span>つながる
+    </button>
+  </div>
+</div>
+
+<!-- main -->
+<div class="main">
+
+  <!-- chart -->
+  <div class="chart-card">
+    <div class="chart-title" id="chart-title">全体の休憩法</div>
+    <svg id="chart"></svg>
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+  <!-- sidebar -->
+  <div class="sidebar">
+
+    <!-- input card -->
+    <div class="card">
+      <h2>休憩法を投稿する</h2>
+
+      <div class="cat-grid">
+        <button class="cat-btn active" style="--cat-color:#e88898" data-cat="A" onclick="selectCat('A',this)">
+          <span class="cat-icon">🏃</span>
+          <span class="cat-label">からだ</span>
+        </button>
+        <button class="cat-btn" style="--cat-color:#9a88d8" data-cat="B" onclick="selectCat('B',this)">
+          <span class="cat-icon">🧘</span>
+          <span class="cat-label">こころ</span>
+        </button>
+        <button class="cat-btn" style="--cat-color:#60b888" data-cat="C" onclick="selectCat('C',this)">
+          <span class="cat-icon">🎨</span>
+          <span class="cat-label">たのしむ</span>
+        </button>
+        <button class="cat-btn" style="--cat-color:#e8a850" data-cat="D" onclick="selectCat('D',this)">
+          <span class="cat-icon">💬</span>
+          <span class="cat-label">つながる</span>
+        </button>
+      </div>
+
+      <div class="input-wrap">
+        <input type="text" id="inp-name" placeholder="例: 散歩、昼寝、ヨガ…" maxlength="30">
+      </div>
+
+      <button class="post-btn" onclick="addItem()">投稿する ✦</button>
+    </div>
+
+    <!-- list card -->
+    <div class="card list-card">
+      <h2>みんなの休憩法</h2>
+      <div class="list-scroll" id="list"></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'yasumi-v1';
+const SIM_THRESHOLD = 0.4;
+
+const CAT = {
+  A: { label: 'からだ',  color: '#e88898', icon: '🏃' },
+  B: { label: 'こころ',  color: '#9a88d8', icon: '🧘' },
+  C: { label: 'たのしむ', color: '#60b888', icon: '🎨' },
+  D: { label: 'つながる', color: '#e8a850', icon: '💬' },
+};
+
+const PALETTE = {
+  all: ['#e8a090','#f0b8a8','#d88878','#f4c4b0','#cc7868','#ebb0a0','#e49888','#f8c8b8'],
+  A:   ['#f09090','#f4a8a8','#e87878','#f8b8b8','#d86868','#f2a0a0','#ec9898','#fac0c0'],
+  B:   ['#a090e0','#b0a0e8','#9080d8','#c0b0f0','#8070c8','#a898e4','#b4a4ec','#c8b8f4'],
+  C:   ['#60b888','#70c898','#50a878','#80d0a8','#409868','#68c090','#78cc9c','#8cd8b0'],
+  D:   ['#e8b060','#f0c070','#d8a050','#f4cc80','#c89040','#eab868','#f2c478','#f8d48c'],
+};
+
+const TAB_LABELS = { all: '全体の休憩法', A: 'からだ の休憩法', B: 'こころ の休憩法', C: 'たのしむ の休憩法', D: 'つながる の休憩法' };
+
+let entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let currentTab = 'all';
+let selectedCat = 'A';
+
+// ── similarity ──
+function charSet(s) {
+  return new Set([...s.normalize('NFKC').toLowerCase()].filter(c => c.trim()));
+}
+function jaccardSim(a, b) {
+  const sa = charSet(a), sb = charSet(b);
+  let inter = 0; sa.forEach(c => { if (sb.has(c)) inter++; });
+  const u = sa.size + sb.size - inter;
+  return u === 0 ? 0 : inter / u;
+}
+function maxSimToGroup(kw, g) {
+  return Math.max(...g.keywords.map(k => jaccardSim(kw, k)));
+}
+function computeGroups(list) {
+  const groups = [];
+  for (const e of list) {
+    let bi = -1, bs = 0;
+    groups.forEach((g, i) => { const s = maxSimToGroup(e.keyword, g); if (s > bs) { bs = s; bi = i; } });
+    if (bs >= SIM_THRESHOLD) {
+      groups[bi].value++;
+      if (!groups[bi].keywords.includes(e.keyword)) groups[bi].keywords.push(e.keyword);
+      if (!groups[bi].cats.includes(e.category)) groups[bi].cats.push(e.category);
+    } else {
+      groups.push({ name: e.keyword, value: 1, keywords: [e.keyword], cats: [e.category] });
+    }
+  }
+  return groups;
+}
+
+// ── D3 ──
+const svg = d3.select('#chart');
+let W, H;
+
+function resize() {
+  const el = document.querySelector('.chart-card');
+  W = el.clientWidth - 40;
+  H = el.clientHeight - 60;
+  if (H < 200) H = 320;
+  svg.attr('width', W).attr('height', H);
+  render();
+}
+window.addEventListener('resize', resize);
+
+function render() {
+  if (!W) return;
+  svg.selectAll('*').remove();
+
+  const list = currentTab === 'all' ? entries : entries.filter(e => e.category === currentTab);
+  const groups = computeGroups(list);
+
+  if (groups.length === 0) {
+    svg.append('text').attr('x', W/2).attr('y', H/2)
+      .attr('text-anchor','middle').attr('fill','#d0c0b8').attr('font-size',14)
+      .text('休憩法を投稿するとここに表示されます ✦');
+    return;
+  }
+
+  const pack = d3.pack().size([W, H]).padding(7);
+  const root = d3.hierarchy({ children: groups }).sum(d => d.value).sort((a,b) => b.value - a.value);
+  pack(root);
+
+  const pal = PALETTE[currentTab];
+  const tip = document.getElementById('tooltip');
+
+  const node = svg.selectAll('.bubble').data(root.leaves()).join('g')
+    .attr('class','bubble').attr('transform', d => `translate(${d.x},${d.y})`);
+
+  node.append('circle')
+    .attr('r', d => d.r)
+    .attr('fill', (_,i) => pal[i % pal.length])
+    .attr('fill-opacity', 0.88)
+    .attr('stroke', '#fff').attr('stroke-width', 2)
+    .on('mousemove', function(event, d) {
+      tip.style.opacity = '1';
+      const catBadges = d.data.cats.map(c =>
+        `<span style="color:${CAT[c].color};font-weight:700">${CAT[c].icon}${CAT[c].label}</span>`).join(' ');
+      const subs = d.data.keywords.length > 1
+        ? `<br><span style="color:#c0a898;font-size:11px">≈ ${d.data.keywords.slice(1).map(escHtml).join('、')}</span>` : '';
+      tip.innerHTML = `<strong>${escHtml(d.data.name)}</strong> × ${d.data.value}<br>${catBadges}${subs}`;
+      const rect = document.querySelector('.chart-card').getBoundingClientRect();
+      tip.style.left = (event.clientX - rect.left + 14) + 'px';
+      tip.style.top  = (event.clientY - rect.top  - 60) + 'px';
+    })
+    .on('mouseleave', () => { tip.style.opacity = '0'; });
+
+  node.each(function(d) {
+    const g = d3.select(this);
+    const r = d.r, name = d.data.name, val = d.data.value;
+    if (r < 20) return;
+    const maxC = Math.floor(r / 7);
+    const label = name.length > maxC ? name.slice(0, maxC) + '…' : name;
+    const fs = Math.min(15, Math.max(9, r / 4.2));
+    g.append('text').attr('y', r >= 28 ? -fs * 0.55 : 0)
+      .attr('fill','#fff').attr('font-size', fs).attr('font-weight','700')
+      .attr('text-anchor','middle').attr('dominant-baseline','middle')
+      .style('text-shadow','0 1px 3px rgba(0,0,0,.25)').text(label);
+    if (r >= 28) {
+      g.append('text').attr('y', fs * 0.9)
+        .attr('fill','rgba(255,255,255,.8)').attr('font-size', fs * 0.82)
+        .attr('text-anchor','middle').attr('dominant-baseline','middle').text(val);
+    }
+  });
+}
+
+// ── list ──
+function renderList() {
+  const el = document.getElementById('list');
+  const list = currentTab === 'all' ? entries : entries.filter(e => e.category === currentTab);
+  const groups = computeGroups(list);
+
+  if (groups.length === 0) {
+    el.innerHTML = '<p class="empty-hint">まだ投稿がありません</p>'; return;
+  }
+
+  el.innerHTML = [...groups].sort((a,b) => b.value - a.value).map((g, idx) => {
+    const dotColor = g.cats.length === 1 ? CAT[g.cats[0]].color : '#e8705c';
+    const catTags = g.cats.map(c =>
+      `<span style="font-size:11px;color:${CAT[c].color}">${CAT[c].icon}</span>`).join('');
+    const subs = g.keywords.length > 1
+      ? `<div class="list-subs">≈ ${g.keywords.slice(1).map(escHtml).join(' / ')}</div>` : '';
+    // find the original entry index for deletion (first match)
+    const entryIdx = entries.findIndex(e =>
+      (currentTab === 'all' || e.category === currentTab) && g.keywords.includes(e.keyword));
+    return `<div class="list-item">
+      <div class="list-row">
+        <span class="list-dot" style="background:${dotColor}"></span>
+        <span class="list-name">${escHtml(g.name)}</span>
+        <span>${catTags}</span>
+        <span class="list-count">×${g.value}</span>
+        <button class="del-btn" onclick="removeEntry(${entryIdx})" title="削除">×</button>
+      </div>
+      ${subs}
+    </div>`;
+  }).join('');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── toast ──
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ── actions ──
+function switchTab(tab, btn) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('chart-title').textContent = TAB_LABELS[tab];
+  renderList(); render();
+}
+
+function selectCat(cat, btn) {
+  selectedCat = cat;
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function addItem() {
+  const inp = document.getElementById('inp-name');
+  const kw = inp.value.trim();
+  if (!kw) { inp.focus(); return; }
+
+  const sameCat = entries.filter(e => e.category === selectedCat);
+  const groups  = computeGroups(sameCat);
+  let mergedName = null;
+  for (const g of groups) {
+    if (maxSimToGroup(kw, g) >= SIM_THRESHOLD) { mergedName = g.name; break; }
+  }
+
+  entries.push({ keyword: kw, category: selectedCat });
+  save();
+
+  if (mergedName && mergedName !== kw) {
+    showToast(`${CAT[selectedCat].icon}「${mergedName}」に統合されました`);
+  }
+
+  inp.value = ''; inp.focus();
+}
+
+function removeEntry(i) {
+  if (i < 0) return;
+  entries.splice(i, 1);
+  save();
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  renderList(); render();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement?.id === 'inp-name') addItem();
+});
+
+requestAnimationFrame(() => { resize(); renderList(); });
+</script>
+</body>
+</html>
